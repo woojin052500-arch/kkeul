@@ -16,6 +16,10 @@ interface TeamBoardProps {
   focusPostId?: string | null;
   // 카드의 '첫 팀장 되기'로 들어왔을 때: 이 대회가 채워진 구인글 작성창을 바로 연다
   autoCompose?: boolean;
+  // 상세의 '이 주제로 팀원 모집하기'를 누를 때마다 올라가는 값 (누른 횟수)
+  composeSignal?: number;
+  // 위 신호로 열 때 소개란에 넣어 둘 초안
+  composeDraft?: string;
   // 구인글을 올린 직후 (친구 초대 카드를 띄우는 데 쓴다)
   onPostCreated?: (post: TeamPost) => void;
 }
@@ -48,7 +52,7 @@ const smallBtn: React.CSSProperties = {
 
 const errorText = (err: unknown) => (err instanceof Error ? err.message : '알 수 없는 오류가 발생했어요.');
 
-export const TeamBoard: React.FC<TeamBoardProps> = ({ announcementId, announcementTitle, profile, focusPostId, autoCompose, onPostCreated }) => {
+export const TeamBoard: React.FC<TeamBoardProps> = ({ announcementId, announcementTitle, profile, focusPostId, autoCompose, composeSignal, composeDraft, onPostCreated }) => {
   const [posts, setPosts] = useState<TeamPost[]>([]);
   const [myRequests, setMyRequests] = useState<JoinRequest[]>([]);
   const [incoming, setIncoming] = useState<Record<string, JoinRequest[]>>({});
@@ -121,6 +125,17 @@ export const TeamBoard: React.FC<TeamBoardProps> = ({ announcementId, announceme
     setContact(profile.contact || '');
     setShowModal(true);
   }, [autoCompose, profile]);
+
+  // 상세의 '이 주제로 팀원 모집하기'는 누를 때마다 작성창을 연다 (같은 신호는 한 번만)
+  const lastComposeSignal = useRef(0);
+  useEffect(() => {
+    if (!composeSignal || !profile) return;
+    if (lastComposeSignal.current === composeSignal) return;
+    lastComposeSignal.current = composeSignal;
+    setContact(profile.contact || '');
+    if (composeDraft) setComment(prev => (prev.trim() ? prev : `이 대회에서 ‘${composeDraft}’ 쪽으로 같이 할 팀원을 찾고 있어요.`));
+    setShowModal(true);
+  }, [composeSignal, composeDraft, profile]);
 
   // 저장한 구인글 (실패해도 게시판은 그대로 보여 준다)
   useEffect(() => {
