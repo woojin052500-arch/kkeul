@@ -1032,6 +1032,17 @@ function App() {
           isHostUser={profile?.role === 'host' && selectedAnnouncement.host === profile.name}
           onDelete={handleDeleteAnnouncement}
           onUpdate={handleUpdateAnnouncement}
+          announcements={announcements}
+          onOpenAnnouncement={(ann) => {
+            if (!ann || ann.id === selectedAnnouncement.id) return;
+            setSelectedAnnouncement(ann);
+            setInviteTarget(null);
+            setFocusTeamBoard(false);
+            setFocusPostId(null);
+            setComposeTeamPost(false);
+            // 다른 공고로 옮겨 갔을 때는 맨 위부터 보여 준다
+            window.scrollTo({ top: 0, behavior: 'auto' });
+          }}
         />
       )}
 

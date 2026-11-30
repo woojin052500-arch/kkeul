@@ -1638,6 +1638,28 @@ export const db = {
     }
   },
 
+  // 대회별로 지금 모집 중인 글의 "남은 자리" 합계와 그 글 수. 카드·상세의 '모집 빈자리 N석'에 쓴다.
+  // 글 내용·연락처는 돌려주지 않고 숫자만 받는다. ok 가 false 면 함수가 아직 없는 DB이거나 집계를 못 받은 것이다.
+  // 그때는 남은 자리 없이 '팀원 모집 N건'으로 보여 준다.
+  async getOpenSeats(announcementIds: string[]): Promise<{ ok: boolean; byId: Record<string, { openPosts: number; openSeats: number }> }> {
+    const ids = [...new Set(announcementIds)].slice(0, 300);
+    if (ids.length === 0) return { ok: false, byId: {} };
+    try {
+      const { data, error } = await supabase.rpc('contest_open_seats', { p_ids: ids });
+      if (error) return { ok: false, byId: {} };
+      type Row = { announcement_id: string; open_posts: number; open_seats: number };
+      const byId: Record<string, { openPosts: number; openSeats: number }> = Object.fromEntries(
+        ((data || []) as Row[]).map(r => [r.announcement_id, {
+          openPosts: r.open_posts ?? 0,
+          openSeats: r.open_seats ?? 0
+        }])
+      );
+      return { ok: true, byId };
+    } catch {
+      return { ok: false, byId: {} };
+    }
+  },
+
   // 홈 '이번 주 많이 본 공고·팀' 집계. 최근 7일 활동과 어제 같은 시각의 활동을 함께 받는다.
   // ok 가 false 면 함수가 아직 없는 DB이거나 집계를 못 받은 것이다. 그때는 getContestActivity 로 넘어간다.
   async getContestWeeklySignal(

@@ -863,6 +863,8 @@ export const MainFeed: React.FC<MainFeedProps> = ({
 
   // 리스트에 보이는 대회들의 팀 모집 활동 (모집 중인 글 수, 나갈래요 수, 최근 새 글). 회원 리스트에서만 쓴다.
   const [contestActivity, setContestActivity] = useState<Record<string, ContestActivity>>({});
+  // 리스트에 보이는 대회들의 '남은 자리' 합계. 집계 함수가 없는 DB에서는 비어 있고, 그때는 모집 글 수만 보여 준다.
+  const [openSeats, setOpenSeats] = useState<Record<string, { openPosts: number; openSeats: number }>>({});
   // 지금 목록의 활동 집계를 다 받았는지. 못 받은 상태에서 '0건'으로 단정하지 않으려고 둔다.
   const [activityLoadedKey, setActivityLoadedKey] = useState<string | null>(null);
   const activityIds = useMemo(
@@ -873,10 +875,12 @@ export const MainFeed: React.FC<MainFeedProps> = ({
   useEffect(() => {
     if (isGuest || activeTab !== 'home' || viewMode !== 'list' || !activityKey) return;
     let alive = true;
-    db.getContestActivity(activityKey.split(',')).then(({ ok, byId }) => {
+    const ids = activityKey.split(',');
+    Promise.all([db.getContestActivity(ids), db.getOpenSeats(ids)]).then(([activity, seats]) => {
       if (!alive) return;
-      if (ok) {
-        setContestActivity(prev => ({ ...prev, ...byId }));
+      if (seats.ok) setOpenSeats(prev => ({ ...prev, ...seats.byId }));
+      if (activity.ok) {
+        setContestActivity(prev => ({ ...prev, ...activity.byId }));
         setActivityLoadedKey(activityKey);
       }
     });
@@ -1803,6 +1807,8 @@ export const MainFeed: React.FC<MainFeedProps> = ({
                             </div>
                             <ActivityLine
                               activity={contestActivity[ann.id]}
+                              openSeats={openSeats[ann.id]?.openSeats}
+                              dday={dday}
                               allowStart={!isClosed(ann.deadline)}
                               onOpenRoster={activityReady && onOpenTeamBoard ? () => onOpenTeamBoard(ann) : undefined}
                               onStartTeam={activityReady && onComposeTeamPost ? () => onComposeTeamPost(ann) : undefined}
