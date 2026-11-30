@@ -5,6 +5,7 @@ import { GuestTeamTeaser } from './GuestTeamTeaser';
 import { InterestBar } from './InterestBar';
 import { TeamupRoster } from './TeamupRoster';
 import { InviteFriendCard, InviteLandingBanner } from './ContestInvite';
+import { IdeaTipsCard } from './IdeaTipsCard';
 import { AdSlot } from './AdFit';
 import { SimilarContests } from './SimilarContests';
 import { db } from '../supabaseClient';
@@ -134,6 +135,8 @@ export const DetailView: React.FC<DetailViewProps> = ({
 
   // 신규 피처 관련 State
   const [activeDetailTab, setActiveDetailTab] = useState<'info' | 'jokbo'>('info');
+  // 추천 주제 카드의 '이 주제로 팀원 모집하기'로 구인글 작성창을 연 횟수와 그 주제
+  const [recruitSeed, setRecruitSeed] = useState<{ tick: number; topic: string } | null>(null);
 
   const startAutoApply = () => {
     if (isGuest) {
@@ -1061,6 +1064,20 @@ export const DetailView: React.FC<DetailViewProps> = ({
                   </div>
                 )}
 
+                {/* 이 대회 추천 주제 · 접근 팁 (요강 다음, 팀 빌딩 위) */}
+                {!isHostUser && (
+                  <IdeaTipsCard
+                    announcement={announcement}
+                    isGuest={isGuest}
+                    onRequireLogin={onRequireLogin}
+                    onStartRecruit={(topic) => {
+                      setActiveDetailTab('info');
+                      setRecruitSeed(prev => ({ tick: (prev?.tick ?? 0) + 1, topic }));
+                      scrollToId('team-board');
+                    }}
+                  />
+                )}
+
                 {/* 대회 팀원 매칭 (Team-building) */}
                 {!isHostUser && <AdSlot placement="detail" style={{ margin: '4px 0' }} />}
                 {!isHostUser && (
@@ -1086,7 +1103,7 @@ export const DetailView: React.FC<DetailViewProps> = ({
                   />
                 )}
                 {!isHostUser && !isGuest && profile && <TeamupRoster key={announcement.id} announcementId={announcement.id} profile={profile} tick={interestTick} />}
-                {!isHostUser && !isGuest && <TeamBoard announcementId={announcement.id} announcementTitle={announcement.title} profile={profile} focusPostId={boardFocusId || focusPostId} autoCompose={composeTeamPost} onPostCreated={(post) => setFriendInvite({ announcementId: announcement.id, postId: post.id })} />}
+                {!isHostUser && !isGuest && <TeamBoard announcementId={announcement.id} announcementTitle={announcement.title} profile={profile} focusPostId={boardFocusId || focusPostId} autoCompose={composeTeamPost} composeSignal={recruitSeed?.tick} composeDraft={recruitSeed?.topic} onPostCreated={(post) => setFriendInvite({ announcementId: announcement.id, postId: post.id })} />}
                 {!isHostUser && isGuest && <GuestTeamTeaser announcementId={announcement.id} onRequireLogin={(reason) => onRequireLogin?.(reason)} />}
 
                 {/* 하단: 비슷한 분야 다른 공모전 */}
