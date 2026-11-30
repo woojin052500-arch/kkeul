@@ -7,8 +7,11 @@ import { TeamupRoster } from './TeamupRoster';
 import { InviteFriendCard, InviteLandingBanner } from './ContestInvite';
 import { IdeaTipsCard } from './IdeaTipsCard';
 import { AdSlot } from './AdFit';
+import { SimilarContests } from './SimilarContests';
+import { db } from '../supabaseClient';
 import { getDDay, isClosed } from '../utils/dday';
-import { ArrowLeft, Share2, Calendar as CalendarIcon, ExternalLink, Edit, Trash2, Link, Check, Copy, Zap, FileText } from 'lucide-react';
+import { pickSimilarContests } from '../utils/similar';
+import { ArrowLeft, Share2, Calendar as CalendarIcon, ExternalLink, Edit, Trash2, Link, Check, Copy, Zap, FileText, Users } from 'lucide-react';
 import { Share } from '@capacitor/share';
 import { Capacitor } from '@capacitor/core';
 import { Calendar } from '@awesome-cordova-plugins/calendar';
@@ -35,6 +38,10 @@ interface DetailViewProps {
   onRequireLogin?: (reason: string) => void;
   // 친구 초대 링크로 들어왔을 때 (보낸 사람 이름, 그 사람의 구인글)
   invite?: { inviterName?: string; postId?: string } | null;
+  // 상세 하단 '비슷한 분야 다른 공모전' 후보 (마감 안 된 다른 공고 전체)
+  announcements?: Announcement[];
+  // 추천 카드에서 다른 공고 상세로 옮겨 갈 때
+  onOpenAnnouncement?: (announcement: Announcement) => void;
 }
 
 export const DetailView: React.FC<DetailViewProps> = ({
@@ -53,8 +60,29 @@ export const DetailView: React.FC<DetailViewProps> = ({
   composeTeamPost,
   isGuest = false,
   onRequireLogin,
-  invite
+  invite,
+  announcements,
+  onOpenAnnouncement
 }) => {
+  // 지금 모집 중인 팀원 글의 남은 자리. 집계 함수가 없는 DB에서는 null 로 두고 표시하지 않는다.
+  const [openSeats, setOpenSeats] = useState<{ openPosts: number; openSeats: number } | null>(null);
+  useEffect(() => {
+    let alive = true;
+    setOpenSeats(null);
+    db.getOpenSeats([announcement.id]).then(({ ok, byId }) => {
+      if (!alive) return;
+      setOpenSeats(ok ? byId[announcement.id] ?? { openPosts: 0, openSeats: 0 } : null);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [announcement.id]);
+
+  // 비슷한 분야 다른 공모전 3건 (마감 안 된 공고 중 분야가 겹치는 순서로)
+  const similarContests = React.useMemo(
+    () => (announcements && announcements.length > 0 ? pickSimilarContests(announcement, announcements) : []),
+    [announcement, announcements]
+  );
   useEffect(() => {
     if (!focusTeamBoard) return;
     const t = window.setTimeout(() => {
@@ -758,6 +786,35 @@ export const DetailView: React.FC<DetailViewProps> = ({
               <h1 style={{ fontSize: '22px', fontWeight: 700, lineHeight: 1.35, letterSpacing: '-0.015em' }}>
                 {announcement.title}
               </h1>
+
+              {/* 모집 빈자리와 마감 잔여일을 한 줄로. 누르면 팀원 모집 게시판으로 내려간다. */}
+              {!isHostUser && !isClosed(announcement.deadline) && openSeats && openSeats.openPosts > 0 && (
+                <button
+                  type="button"
+                  onClick={() => scrollToId('team-board')}
+                  className="spring-active"
+                  aria-label={`${openSeats.openSeats > 0 ? `모집 빈자리 ${openSeats.openSeats}석` : `팀원 모집 ${openSeats.openPosts}건`}, ${getDDay(announcement.deadline)} 마감. 팀원 모집 글 보기`}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '5px',
+                    width: 'fit-content',
+                    padding: '5px 10px',
+                    borderRadius: '30px',
+                    border: 'none',
+                    backgroundColor: 'var(--color-indigo-light)',
+                    color: 'var(--color-indigo)',
+                    fontSize: '12px',
+                    fontWeight: 700,
+                    lineHeight: 1.2,
+                    cursor: 'pointer'
+                  }}
+                >
+                  <Users size={13} aria-hidden="true" />
+                  {openSeats.openSeats > 0 ? `모집 빈자리 ${openSeats.openSeats}석` : `팀원 모집 ${openSeats.openPosts}건`}
+                  {' · '}{getDDay(announcement.deadline)}
+                </button>
+              )}
             </div>
 
             {/* 포스터: 이미지가 없거나 못 불러오면 자리를 접는다 */}
@@ -1048,6 +1105,13 @@ export const DetailView: React.FC<DetailViewProps> = ({
                 {!isHostUser && !isGuest && profile && <TeamupRoster key={announcement.id} announcementId={announcement.id} profile={profile} tick={interestTick} />}
                 {!isHostUser && !isGuest && <TeamBoard announcementId={announcement.id} announcementTitle={announcement.title} profile={profile} focusPostId={boardFocusId || focusPostId} autoCompose={composeTeamPost} composeSignal={recruitSeed?.tick} composeDraft={recruitSeed?.topic} onPostCreated={(post) => setFriendInvite({ announcementId: announcement.id, postId: post.id })} />}
                 {!isHostUser && isGuest && <GuestTeamTeaser announcementId={announcement.id} onRequireLogin={(reason) => onRequireLogin?.(reason)} />}
+
+                {/* 하단: 비슷한 분야 다른 공모전 */}
+                {!isHostUser && onOpenAnnouncement && (
+                  <div style={{ borderTop: '1px solid var(--line-soft)', paddingTop: '24px' }}>
+                    <SimilarContests items={similarContests} onOpen={onOpenAnnouncement} />
+                  </div>
+                )}
               </div>
             )}
 

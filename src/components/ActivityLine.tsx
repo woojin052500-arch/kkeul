@@ -6,6 +6,10 @@ import { recentLabel } from '../utils/activity';
 
 interface ActivityLineProps {
   activity?: ContestActivity;
+  // 지금 모집 중인 글들의 남은 자리 합계. 못 받았으면 넘기지 않는다 (그때는 모집 글 수만 보여 준다).
+  openSeats?: number | null;
+  // 마감까지 남은 기간 ('D-3'). 모집 줄과 나란히 한 줄로 보여 준다.
+  dday?: string;
   // 이 대회로 팀원 모집 글을 올릴 수 있는지 (마감된 공고에는 첫 팀장 되기를 걸지 않는다)
   allowStart?: boolean;
   // 모집 중인 글이 있을 때: 그 대회의 팀원 모집 목록으로
@@ -26,10 +30,10 @@ const badgeBase: React.CSSProperties = {
   fontWeight: 700
 };
 
-// 대회 카드 아래 한 줄: 지금 모집 중인 팀원 글 수, 나갈래요 수, 최근 새 글.
+// 대회 카드 아래 한 줄: 지금 모집 중인 팀원 글의 남은 빈자리와 마감까지 남은 기간, 나갈래요 수, 최근 새 글.
 // 모집 중인 글이 있으면 그 대회의 팀원 모집 목록으로, 없으면 이 대회 첫 팀장이 되는 글로 이어진다.
 // 집계 행이 없는 대회는 글이 없는 대회로 본다. 집계 자체를 못 받았을 때는 호출부가 버튼을 넘기지 않는다.
-export const ActivityLine: React.FC<ActivityLineProps> = ({ activity, allowStart = true, onOpenRoster, onStartTeam }) => {
+export const ActivityLine: React.FC<ActivityLineProps> = ({ activity, openSeats, dday, allowStart = true, onOpenRoster, onStartTeam }) => {
   const openCount = activity?.open_post_count ?? 0;
   const postCount = activity?.post_count ?? 0;
   const interestTotal = activity?.interest_total ?? 0;
@@ -38,6 +42,12 @@ export const ActivityLine: React.FC<ActivityLineProps> = ({ activity, allowStart
   const showRoster = openCount > 0;
   const showStart = !showRoster && allowStart && !!onStartTeam;
   if (!showRoster && !showStart && interestTotal <= 0 && postCount <= 0) return null;
+
+  // 남은 자리 수를 받았으면 '모집 빈자리 N석', 못 받았으면 '팀원 모집 N건'. 마감 잔여일은 옆에 붙인다.
+  const seatLabel = typeof openSeats === 'number' && openSeats > 0
+    ? `모집 빈자리 ${openSeats}석`
+    : `팀원 모집 ${openCount}건`;
+  const rosterLabel = dday ? `${seatLabel} · ${dday}` : seatLabel;
 
   const handle = (e: React.MouseEvent, action?: () => void) => {
     // 카드 전체를 누르면 상세로 가는 기존 동선을 건드리지 않는다
@@ -56,15 +66,15 @@ export const ActivityLine: React.FC<ActivityLineProps> = ({ activity, allowStart
             type="button"
             onClick={(e) => handle(e, onOpenRoster)}
             className="spring-active"
-            aria-label={`팀원 모집 ${openCount}건 보기`}
+            aria-label={`${seatLabel}, ${dday ? `${dday} 마감. ` : ''}팀원 모집 글 보기`}
             style={{ ...badgeBase, background: 'var(--color-indigo-light)', color: 'var(--color-indigo)', cursor: 'pointer' }}
           >
-            팀원 모집 {openCount}건
+            {rosterLabel}
             <ArrowRight size={11} strokeWidth={3} aria-hidden="true" />
           </button>
         ) : (
           <span style={{ ...badgeBase, background: 'var(--color-indigo-light)', color: 'var(--color-indigo)' }}>
-            팀원 모집 {openCount}건
+            {rosterLabel}
           </span>
         )
       )}
