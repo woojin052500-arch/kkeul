@@ -75,6 +75,8 @@ export interface TeamPost {
   is_hidden?: boolean; // 신고되면 true
   slots?: number; // 구하는 인원 (예전 글은 1명)
   filled?: number; // 수락되어 채워진 자리
+  experience_level?: 'any' | 'preferred' | null; // 경험 무관 / 경험자 우대 (예전 글은 없음)
+  project_stage?: 'idea' | 'building' | null; // 아이디어부터 같이 / 제작 중 (예전 글은 없음)
   created_at: string;
 }
 

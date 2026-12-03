@@ -5,6 +5,8 @@ import { db } from '../supabaseClient';
 import { shareLink, teamPostUrl } from '../utils/share';
 import { getDDay } from '../utils/dday';
 import { SlotMeter } from './SlotMeter';
+import { RecruitTags } from './RecruitChips';
+import { recruitmentConditionLine } from '../utils/recruitment';
 
 interface SavedTeamPostsProps {
   announcements: Announcement[];
@@ -59,9 +61,10 @@ export const SavedTeamPosts: React.FC<SavedTeamPostsProps> = ({ announcements, o
   const share = async (post: TeamPost) => {
     const title = annById.get(post.announcement_id)?.title;
     const contest = title ? `[${title}] ` : '';
+    const condition = recruitmentConditionLine(post);
     const result = await shareLink({
       title: `${contest}팀원 모집`,
-      text: `${contest}${post.role_wanted} 팀원 구해요 (${post.user_name} · ${post.my_role})\n${post.comment}`,
+      text: `${contest}${post.role_wanted} 팀원 구해요 (${post.user_name} · ${post.my_role})\n${condition ? `${condition}\n` : ''}${post.comment}`,
       url: teamPostUrl(post.announcement_id, post.id)
     });
     if (result === 'copied') {
@@ -99,6 +102,7 @@ export const SavedTeamPosts: React.FC<SavedTeamPostsProps> = ({ announcements, o
             <div style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)' }}>
               {post.role_wanted} 팀원 구해요 <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)' }}>· {post.user_name} ({post.my_role})</span>
             </div>
+            <RecruitTags post={post} size="xs" style={{ marginTop: '-3px' }} />
             <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.45 }}>{post.comment}</p>
             <SlotMeter slots={post.slots} filled={post.filled} compact />
             <div style={{ display: 'flex', gap: '6px' }} onClick={(e) => e.stopPropagation()}>

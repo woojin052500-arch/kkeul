@@ -5,6 +5,14 @@ import { db, type AuthorStat, type PostQuestion } from '../supabaseClient';
 import { shareLink, teamPostUrl } from '../utils/share';
 import { SlotMeter } from './SlotMeter';
 import { PostQuestions } from './PostQuestions';
+import { RecruitChipPicker, RecruitTags } from './RecruitChips';
+import {
+  EXPERIENCE_OPTIONS,
+  STAGE_OPTIONS,
+  recruitmentConditionLine,
+  type ExperienceLevel,
+  type ProjectStage
+} from '../utils/recruitment';
 
 type Role = '기획' | '디자인' | '개발';
 
@@ -70,6 +78,8 @@ export const TeamBoard: React.FC<TeamBoardProps> = ({ announcementId, announceme
   const [myRole, setMyRole] = useState<Role>('개발');
   const [wantedRole, setWantedRole] = useState<Role>('기획');
   const [slots, setSlots] = useState(1);
+  const [experienceLevel, setExperienceLevel] = useState<ExperienceLevel>('any');
+  const [projectStage, setProjectStage] = useState<ProjectStage>('idea');
   const [comment, setComment] = useState('');
   const [contact, setContact] = useState('');
 
@@ -185,7 +195,8 @@ export const TeamBoard: React.FC<TeamBoardProps> = ({ announcementId, announceme
 
   const handleShare = async (post: TeamPost) => {
     const contest = announcementTitle ? `[${announcementTitle}] ` : '';
-    const text = `${contest}${post.role_wanted} 팀원 구해요 (${post.user_name} · ${post.my_role})\n${post.comment}`;
+    const condition = recruitmentConditionLine(post);
+    const text = `${contest}${post.role_wanted} 팀원 구해요 (${post.user_name} · ${post.my_role})\n${condition ? `${condition}\n` : ''}${post.comment}`;
     const result = await shareLink({ title: `${contest}팀원 모집`, text, url: teamPostUrl(announcementId, post.id) });
     if (result === 'copied') setToast('링크를 복사했어요');
     else if (result === 'failed') alert(`이 링크를 복사해 공유해 주세요\n${teamPostUrl(announcementId, post.id)}`);
@@ -226,11 +237,15 @@ export const TeamBoard: React.FC<TeamBoardProps> = ({ announcementId, announceme
         role_wanted: wantedRole,
         my_role: myRole,
         comment: comment.trim(),
-        slots
+        slots,
+        experience_level: experienceLevel,
+        project_stage: projectStage
       });
       setPosts(prev => [created, ...prev]);
       setIncoming(prev => ({ ...prev, [created.id]: [] }));
       setComment('');
+      setExperienceLevel('any');
+      setProjectStage('idea');
       setShowModal(false);
       onPostCreated?.(created);
     });
@@ -360,6 +375,9 @@ export const TeamBoard: React.FC<TeamBoardProps> = ({ announcementId, announceme
                   <span style={{ fontSize: '10px', fontWeight: 700, backgroundColor: wantColor.bg, color: wantColor.txt, padding: '2px 6px', borderRadius: '4px', border: '1px solid currentColor' }}>구함: {post.role_wanted}</span>
                 </div>
               </div>
+
+              {/* 경험 조건 · 진행 단계. 예전 글에는 값이 없어 칩이 빠진다. */}
+              <RecruitTags post={post} style={{ marginTop: '-2px' }} />
 
               <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.45 }}>{post.comment}</p>
 
@@ -508,6 +526,11 @@ export const TeamBoard: React.FC<TeamBoardProps> = ({ announcementId, announceme
                 한 줄 소개 및 포부
                 <textarea value={comment} onChange={(e) => setComment(e.target.value)} rows={3} placeholder="예: 기획안이 준비된 팀이에요. 피그마 쓰는 디자이너 한 분 모십니다." style={{ padding: '10px', fontSize: '13px', border: '1px solid #E5E7EB', borderRadius: '8px', resize: 'none', fontWeight: 400 }} />
               </label>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                <RecruitChipPicker label="경험 조건" options={EXPERIENCE_OPTIONS} value={experienceLevel} onChange={setExperienceLevel} />
+                <RecruitChipPicker label="진행 단계" options={STAGE_OPTIONS} value={projectStage} onChange={setProjectStage} />
+                <span style={{ fontSize: '11px', fontWeight: 400, color: 'var(--text-tertiary)', marginTop: '-6px' }}>구인글 카드에 그대로 표시돼요.</span>
+              </div>
               <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px', fontWeight: 700, color: 'var(--text-secondary)' }}>
                 내 연락처
                 <input type="text" value={contact} onChange={(e) => setContact(e.target.value)} placeholder="예: 카카오톡 ID 또는 전화번호" style={{ padding: '10px', fontSize: '14px', border: '1px solid #E5E7EB', borderRadius: '8px', fontWeight: 400 }} />
