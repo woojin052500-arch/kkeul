@@ -5,6 +5,7 @@ import { db, type AuthorStat, type PostQuestion } from '../supabaseClient';
 import { shareLink, teamPostUrl } from '../utils/share';
 import { SlotMeter } from './SlotMeter';
 import { PostQuestions } from './PostQuestions';
+import { PinnedOpenChatCard } from './PinnedOpenChatCard';
 
 type Role = '기획' | '디자인' | '개발';
 
@@ -327,6 +328,8 @@ export const TeamBoard: React.FC<TeamBoardProps> = ({ announcementId, announceme
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+        {/* 구인글이 없거나 불러오지 못해도 늘 맨 위에 남는 공식 오픈채팅방 카드 */}
+        <PinnedOpenChatCard />
         {loadError && <div style={{ fontSize: '13px', color: 'var(--color-red)' }}>{loadError}</div>}
         {focusMissing && (
           <div style={{ fontSize: '13px', color: 'var(--text-secondary)', background: '#F8FAFC', borderRadius: '10px', padding: '10px 12px' }}>
