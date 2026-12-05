@@ -2117,6 +2117,41 @@ export const db = {
     return [...((data || []) as ClubApplicant[]), ...local];
   },
 
+  // 18-2. 동아리 지원 철회 — 검토 중(pending)인 내 지원서만 삭제
+  async withdrawClubApplication(clubId: string, appId?: string): Promise<boolean> {
+    const uid = await getSessionUserId();
+
+    if (uid && !isLocalOnlyId(clubId)) {
+      let query = supabase
+        .from('club_applications')
+        .delete()
+        .eq('club_id', clubId)
+        .eq('user_id', uid)
+        .eq('status', 'pending');
+      // DB 행이면 id로도 좁혀서 내 지원서 하나만 지운다 (로컬 id는 UUID가 아니므로 보내지 않음)
+      if (appId && !isLocalOnlyId(appId)) query = query.eq('id', appId);
+
+      const { data, error } = await query.select('id');
+      if (error) throw await explainWriteError(error);
+      if (!data || data.length === 0) {
+        throw new Error('검토 중인 지원서만 철회할 수 있어요. 이미 심사가 끝난 지원서는 철회할 수 없습니다.');
+      }
+    }
+
+    // 로컬에 남은 지원서도 함께 정리 — 지우려는 지원서 하나와 내 지원서만 지운다
+    // (체험 모드에서는 세션이 없어 uid가 없으므로 appId로만 특정한다)
+    const applicants = readLocal<ClubApplicant[]>('kkeul_club_applicants', []);
+    const remaining = applicants.filter(a => {
+      if (a.club_id !== clubId) return true;
+      if (appId && a.id === appId) return false;
+      if (uid && a.user_id === uid) return false;
+      return true;
+    });
+    if (remaining.length !== applicants.length) writeLocal('kkeul_club_applicants', remaining);
+
+    return true;
+  },
+
   async getClubNetworking(): Promise<ClubNetworking[]> {
     return readLocal<ClubNetworking[]>('kkeul_club_networking', []);
   },
