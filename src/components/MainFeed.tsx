@@ -6,7 +6,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { LEGAL_DOCS, type LegalDoc } from '../legal/terms';
 import { LegalDocModal } from './LegalDocModal';
 import logoImg from '../assets/logo.png';
-import partnerBsbrbo from '../assets/partner_bsbrbo.jpg';
+import partnerArvixo from '../assets/partner_arvixo.jpg';
 import partnerKangceo from '../assets/partner_kangceo.png';
 import partnerSwitchback from '../assets/partner_switchback.png';
 
@@ -3222,19 +3222,19 @@ export const MainFeed: React.FC<MainFeedProps> = ({
                 <div style={{ flex: 1, minWidth: 0 }}><div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px' }}><span style={{ fontSize: '16px', fontWeight: 700, color: '#111827', letterSpacing: '-0.015em' }}>강대표님</span><span style={{ fontSize: '11px', fontWeight: 600, color: '#2563EB', background: 'rgba(49,130,246,0.1)', borderRadius: '6px', padding: '3px 6px' }}>인플루언서</span></div><p style={{ fontSize: '13px', color: '#6B7280', margin: '0 0 8px 0', letterSpacing: '-0.015em' }}>전자명함 사업 인플루언서</p><div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>{['전자명함','사업','인플루언서'].map(t => (<span key={t} style={{ fontSize: '11px', fontWeight: 500, color: '#4B5563', background: '#F1F5F9', borderRadius: '6px', padding: '3px 8px' }}>{t}</span>))}</div></div>
               </a>
 
-              {/* BSBRBO */}
-              <a href="https://open.kakao.com/o/gBXNKfEh" target="_blank" rel="noopener noreferrer" className="spring-active" style={{ textDecoration: 'none', color: 'inherit', background: '#FFFFFF', borderRadius: '14px', padding: '18px', border: '1px solid #F1F5F9', boxShadow: '0 2px 12px rgba(0,0,0,0.04)', display: 'flex', alignItems: 'center', gap: '16px', cursor: 'pointer', transition: 'all 0.2s ease' }}>
+              {/* ARVIXO */}
+              <a href="https://open.kakao.com/o/pLfBjAAi" target="_blank" rel="noopener noreferrer" className="spring-active" style={{ textDecoration: 'none', color: 'inherit', background: '#FFFFFF', borderRadius: '14px', padding: '18px', border: '1px solid #F1F5F9', boxShadow: '0 2px 12px rgba(0,0,0,0.04)', display: 'flex', alignItems: 'center', gap: '16px', cursor: 'pointer', transition: 'all 0.2s ease' }}>
                 <div style={{ width: '64px', height: '64px', borderRadius: '12px', overflow: 'hidden', flexShrink: 0, border: '1px solid #F1F5F9' }}>
-                  <img src={partnerBsbrbo} alt="BSBRBO" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                  <img src={partnerArvixo} alt="ARVIXO" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '5px' }}>
-                    <span style={{ fontSize: '16px', fontWeight: 700, color: '#111827', letterSpacing: '-0.015em' }}>Team BSBRBO</span>
+                    <span style={{ fontSize: '16px', fontWeight: 700, color: '#111827', letterSpacing: '-0.015em' }}>ARVIXO</span>
                     <span style={{ fontSize: '11px', fontWeight: 600, color: '#2563EB', background: 'rgba(49,130,246,0.1)', borderRadius: '6px', padding: '3px 6px' }}>협력사</span>
                   </div>
-                  <p style={{ fontSize: '13px', color: '#6B7280', margin: '0 0 8px 0', lineHeight: 1.4, letterSpacing: '-0.015em' }}>청소년 창작기반 엔터테인먼트형 프로젝트 팀</p>
+                  <p style={{ fontSize: '13px', color: '#6B7280', margin: '0 0 8px 0', lineHeight: 1.4, letterSpacing: '-0.015em' }}>엔터테인먼트 프로젝트 팀 · CREATE. CONNECT. CROSSOVER.</p>
                   <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap' }}>
-                    {['교육','콘텐츠','e스포츠','음악','상담'].map(t => (<span key={t} style={{ fontSize: '11px', fontWeight: 500, color: '#4B5563', background: '#F1F5F9', borderRadius: '6px', padding: '3px 8px' }}>{t}</span>))}
+                    {['엔터테인먼트','콘텐츠','프로젝트'].map(t => (<span key={t} style={{ fontSize: '11px', fontWeight: 500, color: '#4B5563', background: '#F1F5F9', borderRadius: '6px', padding: '3px 8px' }}>{t}</span>))}
                   </div>
                 </div>
               </a>
