@@ -99,7 +99,7 @@ export const SavedTeamPosts: React.FC<SavedTeamPostsProps> = ({ announcements, o
             <div style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)' }}>
               {post.role_wanted} 팀원 구해요 <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)' }}>· {post.user_name} ({post.my_role})</span>
             </div>
-            <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.45 }}>{post.comment}</p>
+            <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.45, whiteSpace: 'pre-line', display: '-webkit-box', WebkitLineClamp: 4, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{post.comment}</p>
             <SlotMeter slots={post.slots} filled={post.filled} compact />
             <div style={{ display: 'flex', gap: '6px' }} onClick={(e) => e.stopPropagation()}>
               <button type="button" style={smallBtn} onClick={() => share(post)}><Share2 size={11} /> {copied === post.id ? '링크 복사됨' : '공유'}</button>
