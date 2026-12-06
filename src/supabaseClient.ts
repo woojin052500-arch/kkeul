@@ -670,6 +670,8 @@ const MOCK_TEAM_POSTS: TeamPost[] = [
     my_role: '개발',
     comment: 'C++ 백준 플래티넘 개발자입니다! NYPC 본선 진출을 함께 노려볼 기획 및 디자인 친구를 찾습니다. 아이디어 브레인스토밍부터 함께해요.',
     contact: '010-1234-5678',
+    experience_level: 'any',
+    project_stage: 'idea',
     created_at: new Date(Date.now() - 12 * 60 * 60 * 1000).toISOString()
   },
   {
@@ -681,6 +683,8 @@ const MOCK_TEAM_POSTS: TeamPost[] = [
     my_role: '디자인',
     comment: '피그마로 UI 포트폴리오 다수 작업했습니다. 멋진 코딩 실력을 가진 개발자분과 팀을 이루어 출전하고 싶습니다!',
     contact: '010-5678-1234',
+    experience_level: 'preferred',
+    project_stage: 'building',
     created_at: new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString()
   },
   {
@@ -692,6 +696,8 @@ const MOCK_TEAM_POSTS: TeamPost[] = [
     my_role: '기획',
     comment: '생활밀착형 사회 문제 해결 아이디어가 있습니다. 현재 프론트 개발자가 한 명 구해졌으며, 디자인을 입혀줄 figma 장인을 모집합니다.',
     contact: '010-1111-2222',
+    experience_level: 'any',
+    project_stage: 'building',
     created_at: new Date(Date.now() - 30 * 60 * 1000).toISOString()
   }
 ];
@@ -981,6 +987,13 @@ export const getSessionUserId = async (): Promise<string | null> => {
   } catch {
     return null;
   }
+};
+
+// 새 컬럼이 아직 DB에 없는 상태(마이그레이션 전)에서도 글쓰기가 막히지 않게 한다.
+const isMissingColumnError = (error: { code?: string; message?: string } | null): boolean => {
+  if (!error) return false;
+  const message = error.message || '';
+  return error.code === 'PGRST204' || /column .* does not exist|could not find the '.*' column/i.test(message);
 };
 
 // DB가 쓰기를 거절했을 때 이용 정지 여부를 확인해 알아듣기 쉬운 오류로 바꾼다.
@@ -1834,7 +1847,10 @@ export const db = {
   },
 
   // 13. 팀 빌딩 구인글 작성
-  async createTeamPost(post: Pick<TeamPost, 'announcement_id' | 'user_id' | 'user_name' | 'role_wanted' | 'my_role' | 'comment' | 'slots'>): Promise<TeamPost> {
+  async createTeamPost(
+    post: Pick<TeamPost, 'announcement_id' | 'user_id' | 'user_name' | 'role_wanted' | 'my_role' | 'comment' | 'slots'> &
+      Partial<Pick<TeamPost, 'experience_level' | 'project_stage'>>
+  ): Promise<TeamPost> {
     const uid = await getSessionUserId();
     if (uid) {
       const { data, error } = await supabase
@@ -1842,8 +1858,23 @@ export const db = {
         .insert({ ...post, user_id: uid })
         .select('*')
         .single();
-      if (error) throw await explainWriteError(error);
-      return { ...(data as TeamPost), slots: (data as TeamPost).slots ?? post.slots ?? 1, filled: 0 };
+      if (!error) {
+        return { ...(data as TeamPost), slots: (data as TeamPost).slots ?? post.slots ?? 1, filled: 0 };
+      }
+      if (isMissingColumnError(error)) {
+        // 경험·단계 컬럼이 아직 없으면 그 두 값만 빼고 다시 저장한다 (카드에는 그 칩이 빠진다).
+        const { experience_level, project_stage, ...legacy } = post;
+        if (experience_level == null && project_stage == null) throw await explainWriteError(error);
+        console.warn('team_posts 에 경험·단계 컬럼이 없어 기본 글만 저장했어요. supabase/migrations/20261203_team_post_experience_stage.sql 을 실행해 주세요.');
+        const retry = await supabase
+          .from('team_posts')
+          .insert({ ...legacy, user_id: uid })
+          .select('*')
+          .single();
+        if (retry.error) throw await explainWriteError(retry.error);
+        return { ...(retry.data as TeamPost), slots: (retry.data as TeamPost).slots ?? post.slots ?? 1, filled: 0 };
+      }
+      throw await explainWriteError(error);
     }
     const fullPost: TeamPost = { ...post, id: localId('team-post'), created_at: new Date().toISOString() };
     writeLocal('kkeul_team_posts', [fullPost, ...readLocal<TeamPost[]>('kkeul_team_posts', [])]);
