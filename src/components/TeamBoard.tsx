@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { JoinRequest, Profile, TeamPost } from '../types';
-import { Bookmark, Check, Flag, Plus, Share2, ShieldOff, Users } from 'lucide-react';
+import { Bookmark, Check, FileText, Flag, Plus, Share2, ShieldOff, Users } from 'lucide-react';
 import { db, type AuthorStat, type PostQuestion } from '../supabaseClient';
 import { shareLink, teamPostUrl } from '../utils/share';
 import { SlotMeter } from './SlotMeter';
@@ -13,6 +13,7 @@ import {
   type ExperienceLevel,
   type ProjectStage
 } from '../utils/recruitment';
+import { PinnedOpenChatCard } from './PinnedOpenChatCard';
 
 type Role = '기획' | '디자인' | '개발';
 
@@ -60,6 +61,18 @@ const smallBtn: React.CSSProperties = {
 
 const errorText = (err: unknown) => (err instanceof Error ? err.message : '알 수 없는 오류가 발생했어요.');
 
+// 인프런 스터디·팀프로젝트 벤치마킹: 빈 화면에서 막히지 않게 기본 양식을 채워 준다.
+// 역할·인원·연락처는 위에 따로 입력칸이 있어서 양식에서는 뺐다.
+const TEMPLATE_HEAD = '한 줄 목표:';
+const TEAM_POST_TEMPLATE = [
+  '한 줄 목표:',
+  '프로젝트 소개: 무엇을, 누구를 위해 만드는지',
+  '같이 할 일: 이번 주에 맡을 일',
+  '진행 방식: 온라인/오프라인, 주 몇 회',
+  '예상 기간:',
+  '지원 방법: 합류 요청 누르면 제 연락처로 연락드려요'
+].join('\n');
+
 export const TeamBoard: React.FC<TeamBoardProps> = ({ announcementId, announcementTitle, profile, focusPostId, autoCompose, composeSignal, composeDraft, onPostCreated }) => {
   const [posts, setPosts] = useState<TeamPost[]>([]);
   const [myRequests, setMyRequests] = useState<JoinRequest[]>([]);
@@ -82,6 +95,33 @@ export const TeamBoard: React.FC<TeamBoardProps> = ({ announcementId, announceme
   const [projectStage, setProjectStage] = useState<ProjectStage>('idea');
   const [comment, setComment] = useState('');
   const [contact, setContact] = useState('');
+  // 양식을 채운 뒤 본문 아래에 남기는 한 줄 안내 (모달 버튼을 가리지 않도록 토스트 대신)
+  const [templateNote, setTemplateNote] = useState<string | null>(null);
+  const commentRef = useRef<HTMLTextAreaElement | null>(null);
+
+  // 기본 양식 채우기: 쓰던 글이 있으면 지우지 않고 아래에 붙인다.
+  const fillTemplate = () => {
+    const current = comment.replace(/\s+$/, '');
+    if (!current) {
+      setComment(TEAM_POST_TEMPLATE);
+      setTemplateNote('기본 양식을 채웠어요. 항목만 채워 주세요.');
+      return;
+    }
+    if (current.includes(TEMPLATE_HEAD)) {
+      setTemplateNote('이미 기본 양식이 들어 있어요.');
+      return;
+    }
+    setComment(`${current}\n\n${TEAM_POST_TEMPLATE}`);
+    setTemplateNote('기본 양식을 쓰던 글 아래에 붙였어요.');
+  };
+
+  // 본문 길이에 맞춰 입력란을 늘린다 (긴 양식이 잘려 보이지 않게, 최대 220px)
+  useEffect(() => {
+    const el = commentRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 220)}px`;
+  }, [comment, showModal]);
 
   const load = useCallback(async () => {
     try {
@@ -133,6 +173,7 @@ export const TeamBoard: React.FC<TeamBoardProps> = ({ announcementId, announceme
     if (!autoCompose || autoComposeDone.current || !profile) return;
     autoComposeDone.current = true;
     setContact(profile.contact || '');
+    setTemplateNote(null);
     setShowModal(true);
   }, [autoCompose, profile]);
 
@@ -144,6 +185,7 @@ export const TeamBoard: React.FC<TeamBoardProps> = ({ announcementId, announceme
     lastComposeSignal.current = composeSignal;
     setContact(profile.contact || '');
     if (composeDraft) setComment(prev => (prev.trim() ? prev : `이 대회에서 ‘${composeDraft}’ 쪽으로 같이 할 팀원을 찾고 있어요.`));
+    setTemplateNote(null);
     setShowModal(true);
   }, [composeSignal, composeDraft, profile]);
 
@@ -333,6 +375,7 @@ export const TeamBoard: React.FC<TeamBoardProps> = ({ announcementId, announceme
         <button
           onClick={() => {
             setContact(profile?.contact || '');
+            setTemplateNote(null);
             setShowModal(true);
           }}
           style={{ border: 'none', background: 'var(--color-indigo-light)', color: 'var(--color-indigo)', fontSize: '12px', fontWeight: 700, padding: '5px 10px', borderRadius: '8px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '2px' }}
@@ -342,6 +385,8 @@ export const TeamBoard: React.FC<TeamBoardProps> = ({ announcementId, announceme
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+        {/* 구인글이 없거나 불러오지 못해도 늘 맨 위에 남는 공식 오픈채팅방 카드 */}
+        <PinnedOpenChatCard />
         {loadError && <div style={{ fontSize: '13px', color: 'var(--color-red)' }}>{loadError}</div>}
         {focusMissing && (
           <div style={{ fontSize: '13px', color: 'var(--text-secondary)', background: '#F8FAFC', borderRadius: '10px', padding: '10px 12px' }}>
@@ -379,7 +424,7 @@ export const TeamBoard: React.FC<TeamBoardProps> = ({ announcementId, announceme
               {/* 경험 조건 · 진행 단계. 예전 글에는 값이 없어 칩이 빠진다. */}
               <RecruitTags post={post} style={{ marginTop: '-2px' }} />
 
-              <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.45 }}>{post.comment}</p>
+              <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.45, whiteSpace: 'pre-line' }}>{post.comment}</p>
 
               {/* 모집 인원과 남은 자리 */}
               <SlotMeter slots={post.slots} filled={post.filled} />
@@ -495,10 +540,10 @@ export const TeamBoard: React.FC<TeamBoardProps> = ({ announcementId, announceme
       )}
 
       {showModal && (
-        <div className="calendar-success-overlay" onClick={() => setShowModal(false)} style={{ zIndex: 130, backdropFilter: 'blur(5px)' }}>
-          <div className="calendar-success-modal animate-scale-in" onClick={(e) => e.stopPropagation()} style={{ width: '360px', maxWidth: 'calc(100vw - 32px)', padding: '24px', borderRadius: '16px', boxShadow: '0 20px 50px rgba(0,0,0,0.15)', textAlign: 'left' }}>
+        <div className="calendar-success-overlay" onClick={() => setShowModal(false)} style={{ zIndex: 130, backdropFilter: 'blur(5px)', overflowY: 'auto', padding: '16px 0' }}>
+          <div className="calendar-success-modal animate-scale-in" onClick={(e) => e.stopPropagation()} style={{ width: '400px', maxWidth: 'calc(100vw - 32px)', margin: 'auto', padding: '24px', borderRadius: '16px', boxShadow: '0 20px 50px rgba(0,0,0,0.15)', textAlign: 'left' }}>
             <h3 style={{ fontSize: '17px', fontWeight: 700, margin: '0 0 16px 0' }}>팀원 구인글 올리기</h3>
-            <form onSubmit={handleCreate} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            <form onSubmit={handleCreate} style={{ display: 'flex', flexDirection: 'column', gap: '14px', width: '100%' }}>
               <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px', fontWeight: 700, color: 'var(--text-secondary)' }}>
                 내 직무 역할
                 <select value={myRole} onChange={(e) => setMyRole(e.target.value as Role)} style={{ padding: '10px', fontSize: '14px', border: '1px solid #E5E7EB', borderRadius: '8px', background: '#FFFFFF' }}>
@@ -522,10 +567,29 @@ export const TeamBoard: React.FC<TeamBoardProps> = ({ announcementId, announceme
                 </select>
                 <span style={{ fontSize: '11px', fontWeight: 400, color: 'var(--text-tertiary)' }}>수락한 인원이 차면 자동으로 모집이 마감돼요.</span>
               </label>
-              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px', fontWeight: 700, color: 'var(--text-secondary)' }}>
-                한 줄 소개 및 포부
-                <textarea value={comment} onChange={(e) => setComment(e.target.value)} rows={3} placeholder="예: 기획안이 준비된 팀이에요. 피그마 쓰는 디자이너 한 분 모십니다." style={{ padding: '10px', fontSize: '13px', border: '1px solid #E5E7EB', borderRadius: '8px', resize: 'none', fontWeight: 400 }} />
-              </label>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px', fontWeight: 700, color: 'var(--text-secondary)' }}>
+                <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                  <span>한 줄 소개 및 포부</span>
+                  <button
+                    type="button"
+                    onClick={fillTemplate}
+                    style={{ border: '1px solid #E5E7EB', background: '#FFFFFF', color: 'var(--text-secondary)', fontSize: '11px', fontWeight: 600, padding: '4px 8px', borderRadius: '6px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '3px', flexShrink: 0 }}
+                  >
+                    <FileText size={11} /> 기본 양식 채우기
+                  </button>
+                </span>
+                <textarea
+                  ref={commentRef}
+                  value={comment}
+                  onChange={(e) => setComment(e.target.value)}
+                  rows={3}
+                  placeholder="예: 기획안이 준비된 팀이에요. 피그마 쓰는 디자이너 한 분 모십니다."
+                  style={{ width: '100%', boxSizing: 'border-box', padding: '10px', fontSize: '13px', border: '1px solid #E5E7EB', borderRadius: '8px', resize: 'none', fontWeight: 400, lineHeight: 1.5, overflowY: 'auto', maxHeight: '220px' }}
+                />
+                {templateNote && (
+                  <span role="status" style={{ fontSize: '11px', fontWeight: 400, color: 'var(--text-tertiary)' }}>{templateNote}</span>
+                )}
+              </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                 <RecruitChipPicker label="경험 조건" options={EXPERIENCE_OPTIONS} value={experienceLevel} onChange={setExperienceLevel} />
                 <RecruitChipPicker label="진행 단계" options={STAGE_OPTIONS} value={projectStage} onChange={setProjectStage} />

@@ -2,11 +2,12 @@ import { useState, useCallback } from 'react';
 
 type ModalState = {
   isOpen: boolean;
-  type: 'alert' | 'prompt';
+  type: 'alert' | 'prompt' | 'confirm';
   title: string;
   message?: string;
   defaultValue?: string;
-  resolve?: (value: string | null) => void;
+  confirmLabel?: string;
+  resolve?: (value: string | null | boolean) => void;
 };
 
 export function useTossModal() {
@@ -39,14 +40,28 @@ export function useTossModal() {
         title,
         message,
         defaultValue,
-        resolve,
+        resolve: (value) => resolve(typeof value === 'string' ? value : null),
+      });
+    });
+  }, []);
+
+  // 되돌리기 어려운 동작 앞에서 한 번 묻는 확인창 (확인: true, 취소/바깥 클릭: false)
+  const showConfirm = useCallback((title: string, message?: string, confirmLabel = '확인') => {
+    return new Promise<boolean>((resolve) => {
+      setModalState({
+        isOpen: true,
+        type: 'confirm',
+        title,
+        message,
+        confirmLabel,
+        resolve: (value) => resolve(value === true),
       });
     });
   }, []);
 
   const handleClose = useCallback(() => {
     if (modalState.resolve) {
-      modalState.resolve(null);
+      modalState.resolve(modalState.type === 'confirm' ? false : null);
     }
     setModalState(prev => ({ ...prev, isOpen: false }));
   }, [modalState]);
@@ -55,6 +70,8 @@ export function useTossModal() {
     if (modalState.resolve) {
       if (modalState.type === 'prompt') {
         modalState.resolve(inputValue);
+      } else if (modalState.type === 'confirm') {
+        modalState.resolve(true);
       } else {
         modalState.resolve(null);
       }
@@ -139,7 +156,7 @@ export function useTossModal() {
           )}
 
           <div style={{ display: 'flex', gap: '8px', marginTop: modalState.type === 'alert' ? '24px' : '0' }}>
-            {modalState.type === 'prompt' && (
+            {modalState.type !== 'alert' && (
               <button
                 onClick={handleClose}
                 style={{
@@ -171,7 +188,7 @@ export function useTossModal() {
                 cursor: 'pointer'
               }}
             >
-              확인
+              {modalState.type === 'confirm' && modalState.confirmLabel ? modalState.confirmLabel : '확인'}
             </button>
           </div>
         </div>
@@ -179,5 +196,5 @@ export function useTossModal() {
     );
   };
 
-  return { TossModal, showAlert, showPrompt };
+  return { TossModal, showAlert, showPrompt, showConfirm };
 }

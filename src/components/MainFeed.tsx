@@ -6,7 +6,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { LEGAL_DOCS, type LegalDoc } from '../legal/terms';
 import { LegalDocModal } from './LegalDocModal';
 import logoImg from '../assets/logo.png';
-import partnerBsbrbo from '../assets/partner_bsbrbo.jpg';
+import partnerArvixo from '../assets/partner_arvixo.jpg';
 import partnerKangceo from '../assets/partner_kangceo.png';
 import partnerSwitchback from '../assets/partner_switchback.png';
 
@@ -111,7 +111,7 @@ export const MainFeed: React.FC<MainFeedProps> = ({
   notificationPanel: _notificationPanel,
   backRef
 }) => {
-  const { TossModal, showAlert, showPrompt } = useTossModal();
+  const { TossModal, showAlert, showPrompt, showConfirm } = useTossModal();
 
   // Student selected category state
   // 처음에는 접수 중인 공고를 모두 보여 준다. '추천'은 관심 분야·지역에 맞는 것만 추려서 보여 주는 탭이다.
@@ -281,6 +281,37 @@ export const MainFeed: React.FC<MainFeedProps> = ({
       `${club.school} '${club.club_name}' 동아리에 끌 프로필로 지원 완료! 서류가 정상 검토 중입니다.`
     );
     await showAlert(`'${club.club_name}' 동아리에 끌 프로필로 지원했어요! (+10 XP 획득)`);
+  };
+
+  // 동아리 지원 철회 (검토 중일 때만) — 확인 모달 → DB/로컬 삭제 → 지급 XP 회수
+  const handleWithdrawClubApplication = async (club: ClubAnnouncement, myApp?: ClubApplicant) => {
+    if (!profile) return;
+
+    const ok = await showConfirm(
+      '지원을 취소할까요?',
+      `'${club.club_name}' 동아리에 낸 지원서를 철회합니다. 철회하면 결과를 받을 수 없고, 다시 지원할 수는 있어요.`,
+      '지원 취소'
+    );
+    if (!ok) return;
+
+    try {
+      await db.withdrawClubApplication(club.id, myApp?.id);
+    } catch (err: any) {
+      await showAlert(err?.message || '지원을 취소하지 못했어요.');
+      return;
+    }
+
+    setMyClubApps(prev => prev.filter(a => a.club_id !== club.id));
+
+    const updatedApplied = appliedClubIds.filter(id => id !== club.id);
+    setAppliedClubIds(updatedApplied);
+    localStorage.setItem('kkeul_applied_club_ids', JSON.stringify(updatedApplied));
+
+    // 지원할 때 지급한 +10 XP 회수 (0 미만으로는 내려가지 않음)
+    await onUpdateProfile({ ...profile, xp: Math.max(0, (profile.xp || 0) - 10) });
+
+    onTriggerMockPush('동아리 지원 철회', `'${club.club_name}' 동아리 지원을 취소했어요.`);
+    await showAlert('지원을 취소했어요. 다시 지원할 수 있습니다.');
   };
 
   // 동아리 모집 공고 등록 처리 (기장)
@@ -2123,6 +2154,8 @@ export const MainFeed: React.FC<MainFeedProps> = ({
                     clubAnnouncements.map(club => {
                       const myApp = myClubApps.find(a => a.club_id === club.id);
                       const hasApplied = appliedClubIds.includes(club.id) || !!myApp;
+                      // 검토 중(pending)일 때만 철회 가능. 합격/불합격이 나온 지원서는 결과를 남긴다.
+                      const canWithdraw = hasApplied && (!myApp || myApp.status === 'pending');
                       return (
                         <div key={club.id} style={{
                           backgroundColor: '#FFFFFF',
@@ -2197,6 +2230,28 @@ export const MainFeed: React.FC<MainFeedProps> = ({
                               {myApp.status === 'rejected' && <><strong>불합격</strong> · 이번에는 함께하지 못하게 됐어요.</>}
                               {myApp.status === 'pending' && <><strong>서류 검토 중</strong> · 결과가 나오면 여기에서 알려 드려요.</>}
                             </div>
+                          )}
+                          {canWithdraw && (
+                            <button
+                              onClick={() => handleWithdrawClubApplication(club, myApp)}
+                              style={{
+                                alignSelf: 'flex-end',
+                                border: '1px solid #E5E7EB',
+                                background: 'transparent',
+                                color: 'var(--text-secondary)',
+                                borderRadius: '8px',
+                                padding: '8px 12px',
+                                fontSize: '12px',
+                                fontWeight: 700,
+                                cursor: 'pointer',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '4px',
+                                transition: 'all 0.2s ease'
+                              }}
+                            >
+                              <X size={12} /> 지원 취소
+                            </button>
                           )}
                         </div>
                       );
@@ -3222,19 +3277,19 @@ export const MainFeed: React.FC<MainFeedProps> = ({
                 <div style={{ flex: 1, minWidth: 0 }}><div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px' }}><span style={{ fontSize: '16px', fontWeight: 700, color: '#111827', letterSpacing: '-0.015em' }}>강대표님</span><span style={{ fontSize: '11px', fontWeight: 600, color: '#2563EB', background: 'rgba(49,130,246,0.1)', borderRadius: '6px', padding: '3px 6px' }}>인플루언서</span></div><p style={{ fontSize: '13px', color: '#6B7280', margin: '0 0 8px 0', letterSpacing: '-0.015em' }}>전자명함 사업 인플루언서</p><div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>{['전자명함','사업','인플루언서'].map(t => (<span key={t} style={{ fontSize: '11px', fontWeight: 500, color: '#4B5563', background: '#F1F5F9', borderRadius: '6px', padding: '3px 8px' }}>{t}</span>))}</div></div>
               </a>
 
-              {/* BSBRBO */}
-              <a href="https://open.kakao.com/o/gBXNKfEh" target="_blank" rel="noopener noreferrer" className="spring-active" style={{ textDecoration: 'none', color: 'inherit', background: '#FFFFFF', borderRadius: '14px', padding: '18px', border: '1px solid #F1F5F9', boxShadow: '0 2px 12px rgba(0,0,0,0.04)', display: 'flex', alignItems: 'center', gap: '16px', cursor: 'pointer', transition: 'all 0.2s ease' }}>
+              {/* ARVIXO */}
+              <a href="https://open.kakao.com/o/pLfBjAAi" target="_blank" rel="noopener noreferrer" className="spring-active" style={{ textDecoration: 'none', color: 'inherit', background: '#FFFFFF', borderRadius: '14px', padding: '18px', border: '1px solid #F1F5F9', boxShadow: '0 2px 12px rgba(0,0,0,0.04)', display: 'flex', alignItems: 'center', gap: '16px', cursor: 'pointer', transition: 'all 0.2s ease' }}>
                 <div style={{ width: '64px', height: '64px', borderRadius: '12px', overflow: 'hidden', flexShrink: 0, border: '1px solid #F1F5F9' }}>
-                  <img src={partnerBsbrbo} alt="BSBRBO" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                  <img src={partnerArvixo} alt="ARVIXO" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '5px' }}>
-                    <span style={{ fontSize: '16px', fontWeight: 700, color: '#111827', letterSpacing: '-0.015em' }}>Team BSBRBO</span>
+                    <span style={{ fontSize: '16px', fontWeight: 700, color: '#111827', letterSpacing: '-0.015em' }}>ARVIXO</span>
                     <span style={{ fontSize: '11px', fontWeight: 600, color: '#2563EB', background: 'rgba(49,130,246,0.1)', borderRadius: '6px', padding: '3px 6px' }}>협력사</span>
                   </div>
-                  <p style={{ fontSize: '13px', color: '#6B7280', margin: '0 0 8px 0', lineHeight: 1.4, letterSpacing: '-0.015em' }}>청소년 창작기반 엔터테인먼트형 프로젝트 팀</p>
+                  <p style={{ fontSize: '13px', color: '#6B7280', margin: '0 0 8px 0', lineHeight: 1.4, letterSpacing: '-0.015em' }}>엔터테인먼트 프로젝트 팀 · CREATE. CONNECT. CROSSOVER.</p>
                   <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap' }}>
-                    {['교육','콘텐츠','e스포츠','음악','상담'].map(t => (<span key={t} style={{ fontSize: '11px', fontWeight: 500, color: '#4B5563', background: '#F1F5F9', borderRadius: '6px', padding: '3px 8px' }}>{t}</span>))}
+                    {['엔터테인먼트','콘텐츠','프로젝트'].map(t => (<span key={t} style={{ fontSize: '11px', fontWeight: 500, color: '#4B5563', background: '#F1F5F9', borderRadius: '6px', padding: '3px 8px' }}>{t}</span>))}
                   </div>
                 </div>
               </a>
